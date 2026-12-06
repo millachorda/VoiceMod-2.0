@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "voices": [
+    {"id": "darth-respira", "name": "Lord Oscuro", "author": "VoiceMod 2.0", "emoji": "🖤", "c1": "#1f1c2c", "c2": "#928dab", "desc": "Grave, metálica y con respiración de casco", "params": {"pitch": -6, "ring_freq": 35, "ring_mix": 0.25, "drive": 0.3, "lowcut": 90, "reverb_mix": 0.15, "reverb_size": 0.6, "echo_time": 0.015, "echo_fb": 0.4, "echo_mix": 0.25}},
+    {"id": "chipmunk-party", "name": "Fiesta de ardillas", "author": "VoiceMod 2.0", "emoji": "🎉", "c1": "#f7971e", "c2": "#ffd200", "desc": "Ardilla con eco de discoteca", "params": {"pitch": 10, "echo_time": 0.12, "echo_fb": 0.45, "echo_mix": 0.35, "reverb_mix": 0.2}},
+    {"id": "ia-malvada", "name": "IA malvada", "author": "VoiceMod 2.0", "emoji": "🧠", "c1": "#e52d27", "c2": "#1a0000", "desc": "Superordenador que quiere dominar el mundo", "params": {"pitch": -3, "ring_freq": 160, "ring_mix": 0.35, "bits": 10, "echo_time": 0.04, "echo_fb": 0.55, "echo_mix": 0.4, "reverb_mix": 0.25}},
+    {"id": "gnomo", "name": "Gnomo del jardín", "author": "VoiceMod 2.0", "emoji": "🍄", "c1": "#56ab2f", "c2": "#a8e063", "desc": "Pequeñito y gruñón", "params": {"pitch": 6, "drive": 0.2, "highcut": 8000, "tremolo_rate": 5, "tremolo_depth": 0.1}},
+    {"id": "titan", "name": "Titán", "author": "VoiceMod 2.0", "emoji": "⛰️", "c1": "#3e5151", "c2": "#decba4", "desc": "Voz de montaña que retumba", "params": {"pitch": -12, "drive": 0.15, "reverb_mix": 0.6, "reverb_size": 0.95, "echo_time": 0.4, "echo_fb": 0.25, "echo_mix": 0.25, "volume": 1.3}},
+    {"id": "radio-policia", "name": "Radio de policía", "author": "VoiceMod 2.0", "emoji": "🚓", "c1": "#1e3c72", "c2": "#2a5298", "desc": "Emisora con estática y cortes", "params": {"lowcut": 600, "highcut": 3000, "drive": 0.5, "bits": 8, "gate_db": -42, "tremolo_rate": 14, "tremolo_depth": 0.15}},
+    {"id": "eco-infinito", "name": "Eco infinito", "author": "VoiceMod 2.0", "emoji": "♾️", "c1": "#8e2de2", "c2": "#4a00e0", "desc": "Cada palabra se repite sin fin", "params": {"echo_time": 0.33, "echo_fb": 0.82, "echo_mix": 0.55, "reverb_mix": 0.25}},
+    {"id": "abuela-bruja", "name": "Bruja", "author": "VoiceMod 2.0", "emoji": "🧙", "c1": "#5f2c82", "c2": "#49a09d", "desc": "Aguda, rasposa y temblorosa", "params": {"pitch": 4, "drive": 0.35, "whisper": 0.2, "tremolo_rate": 7, "tremolo_depth": 0.3, "reverb_mix": 0.2}},
+    {"id": "arcade", "name": "Recreativa", "author": "VoiceMod 2.0", "emoji": "🕹️", "c1": "#fc466b", "c2": "#3f5efb", "desc": "Voz de máquina recreativa de los 80", "params": {"bits": 4, "downsample": 8, "pitch": 3, "highcut": 6000}},
+    {"id": "nave-espacial", "name": "Capitán espacial", "author": "VoiceMod 2.0", "emoji": "🛰️", "c1": "#0f2027", "c2": "#2c5364", "desc": "Mensaje desde el puente de mando", "params": {"lowcut": 350, "highcut": 4500, "ring_freq": 70, "ring_mix": 0.15, "reverb_mix": 0.3, "reverb_size": 0.75, "gate_db": -48}},
+    {"id": "dibujos", "name": "Dibujo animado", "author": "VoiceMod 2.0", "emoji": "🐭", "c1": "#ff9a9e", "c2": "#fad0c4", "desc": "Ratoncito de dibujos", "params": {"pitch": 8, "tremolo_rate": 10, "tremolo_depth": 0.12, "highcut": 10000}},
+    {"id": "telefono-viejo", "name": "Teléfono de 1920", "author": "VoiceMod 2.0", "emoji": "☎️", "c1": "#c79081", "c2": "#dfa579", "desc": "Línea antigua, lejana y crujiente", "params": {"lowcut": 700, "highcut": 2400, "drive": 0.6, "bits": 6, "whisper": 0.1}}
+  ]
+}
