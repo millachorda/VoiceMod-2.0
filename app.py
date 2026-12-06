@@ -3,6 +3,7 @@ import ctypes
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -14,7 +15,7 @@ import numpy as np
 import sounddevice as sd
 import webview
 
-from engine import AudioEngine, DEFAULT_PARAMS, load_wav, SR
+from engine import AudioEngine, DEFAULT_PARAMS, load_wav, SR, AUDIO_EXT
 from presets import PRESETS, META, CATEGORIES
 from version import VERSION, REPO, SETUP_ASSET
 
@@ -30,6 +31,14 @@ SOUNDS_DIR = os.path.join(DATA, "sonidos")
 CONFIG = os.path.join(DATA, "config.json")
 CUSTOM = os.path.join(DATA, "voces_personalizadas.json")
 ICON = os.path.join(HERE, "icono.ico")
+
+# Rango válido de cada parámetro (igual que los controles del laboratorio)
+PARAM_RANGES = {
+    "pitch": (-12, 12), "gate_db": (-80, -20), "ring_freq": (0, 1000), "ring_mix": (0, 1), "whisper": (0, 1),
+    "drive": (0, 1), "bits": (3, 16), "downsample": (1, 16), "lowcut": (0, 2000), "highcut": (0, 16000),
+    "tremolo_rate": (0, 20), "tremolo_depth": (0, 1), "echo_time": (0.01, 1), "echo_fb": (0, 0.9),
+    "echo_mix": (0, 1), "reverb_size": (0.3, 0.97), "reverb_mix": (0, 1), "volume": (0, 3),
+}
 
 SOUND_EMOJI = {"bocina": "📯", "tada": "🎉", "fallo": "👎", "redoble": "🥁", "pitido": "🔔", "laser": "✨",
                "risa": "😂", "aplauso": "👏", "explosion": "💥", "pedo": "💨", "grito": "😱", "alarma": "🚨"}
@@ -141,8 +150,9 @@ class Api:
         return out
 
     def _sounds(self):
-        files = sorted(f for f in os.listdir(SOUNDS_DIR) if f.lower().endswith(".wav"))
+        files = sorted(f for f in os.listdir(SOUNDS_DIR) if f.lower().endswith(AUDIO_EXT))
         self.sound_files = files
+        credits = load_json(os.path.join(SOUNDS_DIR, "creditos.json"), {})
         res = []
         for f in files:
             base = os.path.splitext(f)[0]
@@ -154,8 +164,10 @@ class Api:
                     import make_art; make_art.sound_art(path, base, emo)
                 except Exception:
                     pass
+            c = credits.get(f)
             res.append(dict(file=f, name=base.replace("_", " ").capitalize(), emoji=emo,
-                            img=f"img/sonidos/{fn}" if os.path.exists(path) else None))
+                            img=f"img/sonidos/{fn}" if os.path.exists(path) else None,
+                            credit=f"{c['title']} · {c['creator']} · {c['license']}" if c else None))
         return res
 
     def init(self):
@@ -321,6 +333,153 @@ class Api:
         self._eng.stop_sounds()
         return True
 
+    # ---------- sonidos de la comunidad (Openverse: Freesound y otras fuentes con licencia libre) ----------
+    COMMUNITY_API = "https://api.openverse.org/v1/audio/"
+
+    def community_search(self, q, page=1):
+        from urllib.parse import urlencode
+        q = (q or "").strip()[:80] or "funny"
+        url = self.COMMUNITY_API + "?" + urlencode(dict(q=q, page=int(page), page_size=20, length="shortest"))
+        try:
+            with self._http(url, timeout=12, accept="application/json") as r:
+                data = json.load(r)
+        except Exception as e:
+            return dict(ok=False, error=f"No se pudo conectar con la comunidad: {e}")
+        self._community = getattr(self, "_community", {})
+        credits = load_json(os.path.join(SOUNDS_DIR, "creditos.json"), {})
+        added = {c.get("id") for c in credits.values()}
+        out = []
+        for it in data.get("results", []):
+            if not it.get("url", "").startswith("https://"):
+                continue
+            lic = (it.get("license") or "").upper()
+            lic = "CC0" if lic == "CC0" else f"CC {lic} {it.get('license_version') or ''}".strip()
+            item = dict(id=it["id"], title=(it.get("title") or "Sin título")[:70], creator=it.get("creator") or "Anónimo",
+                        license=lic, license_url=it.get("license_url"), page=it.get("foreign_landing_url"),
+                        duration=round((it.get("duration") or 0) / 1000, 1), preview=it["url"],
+                        ext=(it.get("filetype") or "mp3").lower(), source=it.get("source") or "", added=it["id"] in added)
+            self._community[it["id"]] = item
+            out.append(item)
+        return dict(ok=True, results=out, total=data.get("result_count", 0), page=int(page),
+                    pages=data.get("page_count", 1))
+
+    def community_add(self, sid):
+        """Descarga un sonido de la comunidad al soundboard y guarda su autoría y licencia."""
+        it = getattr(self, "_community", {}).get(sid)
+        if not it:
+            return dict(ok=False, error="Sonido no encontrado, vuelve a buscar")
+        ext = it["ext"] if it["ext"] in ("mp3", "ogg", "wav", "flac") else "mp3"
+        title = re.sub(r"\.(wav|mp3|ogg|flac|aif+|m4a)$", "", it["title"].strip(), flags=re.I)
+        safe = "".join(c if c.isalnum() or c in " -_" else " " for c in title).strip()
+        base = "_".join(safe.lower().split())[:40] or "sonido"
+        dest = os.path.join(SOUNDS_DIR, f"{base}.{ext}")
+        n = 2
+        while os.path.exists(dest):
+            dest = os.path.join(SOUNDS_DIR, f"{base}_{n}.{ext}"); n += 1
+        try:
+            with self._http(it["preview"], timeout=30, accept="*/*") as r:
+                if int(r.headers.get("Content-Length") or 0) > 15 * 1024 * 1024:
+                    return dict(ok=False, error="El sonido es demasiado grande (más de 15 MB)")
+                data = r.read(15 * 1024 * 1024 + 1)
+            if len(data) > 15 * 1024 * 1024:
+                return dict(ok=False, error="El sonido es demasiado grande (más de 15 MB)")
+            with open(dest, "wb") as f:
+                f.write(data)
+            load_wav(dest)  # comprueba que se puede reproducir
+        except Exception as e:
+            if os.path.exists(dest):
+                os.remove(dest)
+            return dict(ok=False, error=f"No se pudo descargar: {e}")
+        cpath = os.path.join(SOUNDS_DIR, "creditos.json")
+        credits = load_json(cpath, {})
+        credits[os.path.basename(dest)] = dict(id=sid, title=it["title"], creator=it["creator"],
+                                               license=it["license"], license_url=it["license_url"], page=it["page"])
+        save_json(cpath, credits)
+        return dict(ok=True, file=os.path.basename(dest), sounds=self._sounds())
+
+    # ---------- voces de la comunidad (galería en el repositorio de GitHub + códigos para compartir) ----------
+    VOICES_URL = f"https://raw.githubusercontent.com/{REPO}/main/comunidad/voces.json"
+
+    @staticmethod
+    def _clean_params(p):
+        """Solo parámetros conocidos, numéricos y dentro de su rango."""
+        out = {}
+        for k, (lo, hi) in PARAM_RANGES.items():
+            if k in p:
+                try:
+                    out[k] = min(hi, max(lo, float(p[k])))
+                except (TypeError, ValueError):
+                    pass
+        return out
+
+    def _unique_name(self, name):
+        name = (name or "Voz").strip()[:40] or "Voz"
+        base, n = name, 2
+        while name in self.custom or name in PRESETS:
+            name = f"{base} {n}"; n += 1
+        return name
+
+    def community_voices(self):
+        try:
+            with self._http(self.VOICES_URL, timeout=12, accept="application/json") as r:
+                data = json.load(r)
+        except Exception as e:
+            return dict(ok=False, error=f"No se pudo cargar la galería: {e}")
+        installed = {v.get("_community") for v in self.custom.values() if isinstance(v, dict)}
+        self._gallery = {}
+        out = []
+        for v in data.get("voices", [])[:500]:
+            vid = str(v.get("id", ""))[:60]
+            if not vid:
+                continue
+            item = dict(id=vid, name=str(v.get("name", "Voz"))[:40], author=str(v.get("author", "Anónimo"))[:40],
+                        emoji=str(v.get("emoji", "🎛️"))[:4], c1=str(v.get("c1", "#8b5cf6"))[:9], c2=str(v.get("c2", "#06b6d4"))[:9],
+                        desc=str(v.get("desc", ""))[:120], params=self._clean_params(v.get("params", {})),
+                        installed=vid in installed)
+            self._gallery[vid] = item
+            out.append(item)
+        return dict(ok=True, voices=out)
+
+    def install_voice(self, vid):
+        v = getattr(self, "_gallery", {}).get(vid)
+        if not v:
+            return dict(ok=False, error="Voz no encontrada, recarga la galería")
+        name = self._unique_name(v["name"])
+        p = dict(DEFAULT_PARAMS); p.update(v["params"]); p["_community"] = vid
+        self.custom[name] = p
+        save_json(CUSTOM, self.custom)
+        self._select(f"★ {name}")
+        return dict(ok=True, name=f"★ {name}", voices=self._voices(), current=self.current, params=self.params)
+
+    def share_code(self):
+        """Código de texto con la voz actual, para mandarlo a un amigo o proponerlo a la galería."""
+        import base64
+        name = self.current[2:] if self.current.startswith("★ ") else self.current
+        payload = dict(n=name, p={k: round(v, 3) for k, v in self._clean_params(self.params).items() if v != DEFAULT_PARAMS[k]})
+        code = "VM2:" + base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode()).decode().rstrip("=")
+        from urllib.parse import urlencode
+        body = (f"**Nombre:** {name}\n**Descripción:** (cuéntanos cómo suena)\n\n**Código:**\n```\n{code}\n```\n")
+        issue = f"https://github.com/{REPO}/issues/new?" + urlencode(dict(title=f"Nueva voz: {name}", labels="voz-comunidad", body=body))
+        return dict(code=code, name=name, issue=issue)
+
+    def import_code(self, code):
+        import base64
+        code = (code or "").strip()
+        if not code.startswith("VM2:"):
+            return dict(ok=False, error="Eso no es un código de VoiceMod 2.0 (empiezan por VM2:)")
+        try:
+            raw = code[4:]
+            data = json.loads(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))
+            params = self._clean_params(data.get("p", {}))
+        except Exception:
+            return dict(ok=False, error="El código está incompleto o dañado")
+        name = self._unique_name(str(data.get("n", "Voz importada")))
+        p = dict(DEFAULT_PARAMS); p.update(params)
+        self.custom[name] = p
+        save_json(CUSTOM, self.custom)
+        self._select(f"★ {name}")
+        return dict(ok=True, name=f"★ {name}", voices=self._voices(), current=self.current, params=self.params)
+
     def sfx_volume(self, v):
         self._eng.sound_volume = float(v)
         self.cfg["vol_sonidos"] = float(v)
@@ -328,7 +487,7 @@ class Api:
 
     def add_sounds(self):
         paths = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True,
-                                               file_types=("Audio WAV (*.wav)",))
+                                               file_types=("Audio (*.wav;*.mp3;*.ogg;*.flac)",))
         for p in paths or []:
             shutil.copy(p, SOUNDS_DIR)
         return self._sounds()
@@ -336,6 +495,10 @@ class Api:
     def delete_sound(self, f):
         try:
             os.remove(os.path.join(SOUNDS_DIR, os.path.basename(f)))
+            cpath = os.path.join(SOUNDS_DIR, "creditos.json")
+            credits = load_json(cpath, {})
+            if credits.pop(os.path.basename(f), None) is not None:
+                save_json(cpath, credits)
             self.cache.pop(f, None)
         except Exception:
             pass
@@ -351,8 +514,8 @@ class Api:
         return True
 
     # ---------- actualizaciones (Releases de GitHub) ----------
-    def _http(self, url, timeout=8):
-        req = urllib.request.Request(url, headers={"User-Agent": f"VoiceMod2/{VERSION}", "Accept": "application/vnd.github+json"})
+    def _http(self, url, timeout=8, accept="application/vnd.github+json"):
+        req = urllib.request.Request(url, headers={"User-Agent": f"VoiceMod2/{VERSION}", "Accept": accept})
         return urllib.request.urlopen(req, timeout=timeout)
 
     def check_update(self):

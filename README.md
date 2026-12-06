@@ -10,7 +10,10 @@
 ## Funciones
 - **46 voces** en 7 categorías: Humanas, Divertidas, Criaturas, Terror, Máquinas, Ambientes y tus propias voces.
 - **Laboratorio de voz** con 18 parámetros que cambian en directo: tono, robot, susurro, distorsión, bitcrusher, ecualizador, trémolo, eco, reverb, puerta de ruido y volumen. Puedes guardar tus propias voces.
-- **Soundboard ilimitado:** añade tus WAV y envíalos directamente a tu micrófono.
+- **Soundboard ilimitado:** añade tus WAV, MP3, OGG o FLAC y envíalos directamente a tu micrófono.
+- **Comunidad:**
+  - **Sonidos:** busca, escucha y añade con un clic miles de sonidos con licencia Creative Commons de Freesound y otras fuentes, vía Openverse. Se guarda el autor y la licencia de cada uno.
+  - **Voces:** galería de voces creadas por la comunidad, en [`comunidad/voces.json`](comunidad/voces.json), que se instalan con un clic. Puedes compartir cualquier voz con un código `VM2:` o proponerla para la galería desde el Laboratorio.
 - **Visualizador de espectro** en directo y medidores de entrada y salida.
 - **Probar voz:** grábate 4 segundos y escucha el resultado con el efecto actual.
 - **Escucharme:** te oyes por los auriculares mientras hablas.
@@ -49,6 +52,7 @@ No viene ninguno puesto: **los asignas tú**.
 | `presets.py` | Definición de las voces |
 | `make_art.py` | Genera el icono y las imágenes |
 | `ui/` | Interfaz (HTML, CSS y JS) |
+| `comunidad/voces.json` | Galería de voces de la comunidad (añade la tuya con una *issue* o un *pull request*) |
 | `version.py` | Versión y repositorio de las actualizaciones |
 | `build_tools/` | Empaquetado (PyInstaller) e instalador (Inno Setup) |
 

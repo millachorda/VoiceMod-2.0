@@ -215,8 +215,21 @@ class Processor:
         return x * p["volume"]
 
 
+AUDIO_EXT = (".wav", ".mp3", ".ogg", ".flac")
+
+
 def load_wav(path):
-    """Carga un WAV (8/16/24/32 bits) como float32 mono a SR."""
+    """Carga un audio (WAV, MP3, OGG o FLAC) como float32 mono a SR."""
+    try:
+        import soundfile as sf
+        a, rate = sf.read(path, dtype="float32", always_2d=True)
+        a = a.mean(axis=1)
+        if rate != SR:
+            n = int(len(a) * SR / rate)
+            a = np.interp(np.linspace(0, len(a) - 1, n), np.arange(len(a)), a).astype(np.float32)
+        return a
+    except ImportError:
+        pass
     with wave.open(path, "rb") as w:
         ch, sw, rate, frames = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
         raw = w.readframes(frames)

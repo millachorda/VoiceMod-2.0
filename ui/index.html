@@ -31,6 +31,9 @@
     <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8M7 21v-7h10v7"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
     <symbol id="i-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h2M6 8v8M10 4v16M14 7v10M18 10v4M22 12h-2"/></symbol>
   </defs>
 </svg>
@@ -45,6 +48,7 @@
       <div class="nav-title">Principal</div>
       <button data-page="voices" class="active"><svg><use href="#i-grid"/></svg>Voces<span class="count" id="nVoices">0</span></button>
       <button data-page="sounds"><svg><use href="#i-pad"/></svg>Soundboard<span class="count" id="nSounds">0</span></button>
+      <button data-page="community"><svg><use href="#i-globe"/></svg>Comunidad<span class="count new">NUEVO</span></button>
       <button data-page="lab"><svg><use href="#i-sliders"/></svg>Laboratorio de voz</button>
       <div class="nav-title">Sistema</div>
       <button data-page="settings"><svg><use href="#i-gear"/></svg>Ajustes y audio</button>
@@ -109,6 +113,40 @@
       <div class="sgrid" id="soundGrid"></div>
     </section>
 
+    <!-- COMUNIDAD -->
+    <section class="page" id="page-community">
+      <div class="com-hero">
+        <div>
+          <div class="label">Comunidad</div>
+          <h2 id="comTitle">Miles de sonidos gratis, a un clic</h2>
+          <p id="comDesc">Busca, escucha y añade al soundboard sonidos que comparte la comunidad de Freesound y otras fuentes abiertas. Todos tienen licencia Creative Commons.</p>
+          <div class="com-tabs" id="comTabs"><button class="active" data-tab="sounds">🔊 Sonidos</button><button data-tab="voices">🎭 Voces</button></div>
+          <form class="com-search" id="comForm">
+            <svg><use href="#i-search"/></svg>
+            <input id="comQ" placeholder="Busca: risa, bocina, explosión, aplausos, meme…" autocomplete="off">
+            <button class="btn primary" type="submit">Buscar</button>
+          </form>
+        </div>
+      </div>
+      <div id="comSounds">
+      <div class="chips" id="comChips"></div>
+      <div class="com-meta" id="comMeta"></div>
+      <div class="com-list" id="comList"></div>
+      <div style="text-align:center;margin:18px 0"><button class="btn" id="comMore" style="display:none">Cargar más</button></div>
+      </div>
+      <div id="comVoices" style="display:none">
+        <div class="sb-toolbar">
+          <span style="font-size:20px">🔗</span>
+          <input id="impCode" class="com-input" placeholder="Pega aquí el código de una voz (empieza por VM2:)">
+          <button class="btn primary" id="impBtn">Importar voz</button>
+          <button class="btn" id="voicesReload"><svg><use href="#i-undo"/></svg>Recargar</button>
+        </div>
+        <div class="grid" id="galGrid"></div>
+        <p class="com-note">¿Has creado una voz que mola? En el <b>Laboratorio</b> pulsa <b>Compartir</b> para conseguir su código: mándaselo a tus amigos o publícalo para que entre en esta galería.</p>
+      </div>
+      <p class="com-note" id="comSoundsNote">Búsqueda a través de <span class="link" data-url="https://openverse.org">Openverse</span>. VoiceMod 2.0 guarda el autor y la licencia de cada sonido que añades (pasa el ratón por encima del botón en el soundboard). Si usas un sonido CC BY en público, menciona a su autor.</p>
+    </section>
+
     <!-- LABORATORIO -->
     <section class="page" id="page-lab">
       <div class="lab-head">
@@ -117,6 +155,7 @@
         <div class="spacer"></div>
         <button class="btn" id="labReset"><svg><use href="#i-undo"/></svg>Restaurar</button>
         <button class="btn danger" id="labDelete" style="display:none"><svg><use href="#i-trash"/></svg>Borrar</button>
+        <button class="btn" id="labShare">🔗 Compartir</button>
         <button class="btn primary" id="labSave"><svg><use href="#i-save"/></svg>Guardar como voz nueva</button>
       </div>
       <div class="modules" id="modules"></div>
@@ -185,6 +224,17 @@
 </div>
 
 <div class="toasts" id="toasts"></div>
+<div class="modal-bg" id="shareModal">
+  <div class="modal" style="width:480px">
+    <h4>🔗 Compartir «<span id="shareName"></span>»</h4>
+    <p>Quien tenga este código puede importar tu voz en Comunidad → Voces.</p>
+    <textarea id="shareCode" class="code-box" readonly></textarea>
+    <div class="row" style="justify-content:space-between">
+      <button class="btn" id="shareClose">Cerrar</button>
+      <div class="row"><button class="btn" id="shareCopy">Copiar código</button><button class="btn primary" id="shareIssue">Proponer para la galería</button></div>
+    </div>
+  </div>
+</div>
 <div class="modal-bg" id="hkModal">
   <div class="modal" style="text-align:center">
     <div class="hk-anim">⌨️</div>

@@ -22,6 +22,7 @@ function pct(v) { return Math.round(v * 100) + "%"; }
 const PAGES = {
   voices: ["Voces", "Elige una voz y empieza a hablar"],
   sounds: ["Soundboard", "Lanza sonidos en directo a tu micrófono"],
+  community: ["Comunidad", "Sonidos y voces que comparte la gente, gratis"],
   lab: ["Laboratorio de voz", "Crea tu propia voz con 18 parámetros en tiempo real"],
   settings: ["Ajustes y audio", "Dispositivos, atajos y ayuda"],
 };
@@ -123,7 +124,7 @@ function renderSounds() {
   $("#soundGrid").innerHTML = S.sounds.map((s, i) => {
     const [a, b] = PAD_COLORS[i % PAD_COLORS.length];
     const bg = s.img ? `url('${s.img}') center/cover` : `linear-gradient(145deg,${a},${b})`;
-    return `<button class="pad" data-sound="${s.file}" style="--pad:${bg}">
+    return `<button class="pad" data-sound="${s.file}" style="--pad:${bg}" title="${s.credit ? "Fuente: " + esc(s.credit) : esc(s.name)}">
       ${S.binds["sound:" + s.file] ? `<span class="key user">${fmtCombo(S.binds["sound:" + s.file])}</span>` : ""}
       <span class="hkbtn" data-hk="sound:${s.file}" title="Asignar atajo">⌨</span>
       <span class="emo">${s.img ? "" : s.emoji}</span><b>${s.name}</b>
@@ -219,6 +220,73 @@ async function checkUpdates(manual) {
     $("#updateBar").classList.add("show");
     $("#updStatus").textContent = `Hay una versión nueva: ${r.latest}`;
   } else if (manual) $("#updStatus").textContent = `✔ Tienes la última versión (${r.current}).`;
+}
+
+// ---------- comunidad: sonidos ----------
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const COM_CHIPS = [["😂 Risas", "laugh"], ["👏 Aplausos", "applause"], ["💥 Explosiones", "explosion"], ["📯 Bocinas", "air horn"],
+  ["🚨 Alarmas", "alarm"], ["😱 Gritos", "scream"], ["👻 Terror", "horror"], ["🥁 Redobles", "drum roll"], ["💨 Pedos", "fart"],
+  ["🎮 Videojuegos", "8 bit game"], ["❌ Error", "error buzzer"], ["🏆 Victoria", "victory fanfare"], ["🐶 Animales", "dog bark"],
+  ["🔫 Disparos", "gunshot"], ["🤖 Robots", "robot"], ["🎺 Trompetas", "sad trombone"]];
+const preview = new Audio();
+let previewId = null;
+preview.onended = () => { previewId = null; renderComList(); };
+function fmtDur(s) { return s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : `${s}s`; }
+function renderComList() {
+  const r = S.com.results;
+  $("#comList").innerHTML = r.map((x) => `
+    <div class="com-item">
+      <button class="com-play ${previewId === x.id ? "on" : ""}" data-prev="${x.id}" title="Escuchar"><svg><use href="#i-${previewId === x.id ? "pause" : "play"}"/></svg></button>
+      <div class="com-info"><b>${esc(x.title)}</b><small>${esc(x.creator)} · ${fmtDur(x.duration)} · <span class="lic">${esc(x.license)}</span></small></div>
+      ${x.added ? `<span class="com-added">✓ En tu soundboard</span>` : `<button class="btn primary" data-add="${x.id}"><svg><use href="#i-plus"/></svg>Añadir</button>`}
+    </div>`).join("");
+}
+async function comSearch(q, page = 1) {
+  S.com.q = q; $("#comQ").value = q;
+  if (page === 1) { $("#comList").innerHTML = `<div class="empty">Buscando «${esc(q)}»…</div>`; $("#comMore").style.display = "none"; }
+  const r = await api.community_search(q, page);
+  if (!r.ok) { $("#comList").innerHTML = `<div class="empty">${esc(r.error)}</div>`; return; }
+  S.com.results = page === 1 ? r.results : [...S.com.results, ...r.results];
+  S.com.page = r.page;
+  $("#comMeta").textContent = r.total ? `${r.total} sonidos para «${q}»` : "";
+  if (!S.com.results.length) $("#comList").innerHTML = `<div class="empty">No hay resultados. Prueba en inglés (por ejemplo «laugh» en vez de «risa»).</div>`;
+  else renderComList();
+  $("#comMore").style.display = r.page < r.pages ? "" : "none";
+}
+function renderComChips() {
+  $("#comChips").innerHTML = COM_CHIPS.map(([l, q]) => `<button class="chip" data-q="${q}">${l}</button>`).join("");
+}
+
+// ---------- comunidad: voces ----------
+async function loadGallery() {
+  $("#galGrid").innerHTML = `<div class="empty">Cargando la galería…</div>`;
+  const r = await api.community_voices();
+  if (!r.ok) { $("#galGrid").innerHTML = `<div class="empty">${esc(r.error)}</div>`; return; }
+  S.gallery = r.voices; renderGallery();
+}
+function renderGallery() {
+  $("#galGrid").innerHTML = S.gallery.map((v) => `
+    <div class="card gal" data-gal="${esc(v.id)}">
+      <div class="art" style="background:linear-gradient(135deg,${esc(v.c1)},${esc(v.c2)})"><span class="gal-emo">${esc(v.emoji)}</span></div>
+      <div class="meta"><b>${esc(v.name)}</b><small>${esc(v.desc)}</small><small class="by">por ${esc(v.author)}</small>
+        ${v.installed ? `<span class="com-added">✓ Instalada</span>` : `<button class="btn primary sm" data-install="${esc(v.id)}">Instalar</button>`}</div>
+    </div>`).join("") || `<div class="empty">La galería está vacía.</div>`;
+}
+function afterNewVoice(r) {
+  S.voices = r.voices; S.current = r.current; S.params = r.params;
+  renderVoices(); showCurrent(); syncSliders();
+}
+function setComTab(t) {
+  $$("#comTabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === t));
+  const snd = t === "sounds";
+  $("#comSounds").style.display = snd ? "" : "none"; $("#comSoundsNote").style.display = snd ? "" : "none";
+  $("#comForm").style.display = snd ? "" : "none";
+  $("#comVoices").style.display = snd ? "none" : "";
+  $("#comTitle").textContent = snd ? "Miles de sonidos gratis, a un clic" : "Voces creadas por la comunidad";
+  $("#comDesc").textContent = snd
+    ? "Busca, escucha y añade al soundboard sonidos que comparte la comunidad de Freesound y otras fuentes abiertas. Todos tienen licencia Creative Commons."
+    : "Instala con un clic voces que ha creado la gente, o importa la de un amigo con su código.";
+  if (!snd && !S.gallery) loadGallery();
 }
 
 // ---------- dispositivos ----------
@@ -351,6 +419,51 @@ function bind() {
   $$(".link[data-url]").forEach((l) => (l.onclick = () => api.open_url(l.dataset.url)));
 
   $("#power").onclick = power;
+  // comunidad
+  $("#comForm").onsubmit = (e) => { e.preventDefault(); const q = $("#comQ").value.trim(); if (q) comSearch(q); };
+  $("#comChips").onclick = (e) => { const c = e.target.closest("[data-q]"); if (c) comSearch(c.dataset.q); };
+  $("#comMore").onclick = () => comSearch(S.com.q, S.com.page + 1);
+  $("#comTabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) setComTab(b.dataset.tab); };
+  $("#comList").onclick = async (e) => {
+    const pv = e.target.closest("[data-prev]"), ad = e.target.closest("[data-add]");
+    if (pv) {
+      const id = pv.dataset.prev;
+      if (previewId === id) { preview.pause(); previewId = null; }
+      else { preview.src = S.com.results.find((x) => x.id === id).preview; preview.play().catch(() => toast("No se pudo reproducir", true)); previewId = id; }
+      renderComList();
+    }
+    if (ad) {
+      ad.disabled = true; ad.textContent = "Descargando…";
+      const r = await api.community_add(ad.dataset.add);
+      if (!r.ok) { toast(r.error, true); ad.disabled = false; ad.textContent = "Añadir"; return; }
+      S.com.results.find((x) => x.id === ad.dataset.add).added = true;
+      S.sounds = r.sounds; renderSounds(); renderComList();
+      toast("🔊 Añadido al soundboard");
+    }
+  };
+  $("#galGrid").onclick = async (e) => {
+    const b = e.target.closest("[data-install]"); if (!b) return;
+    b.disabled = true;
+    const r = await api.install_voice(b.dataset.install);
+    if (!r.ok) { b.disabled = false; return toast(r.error, true); }
+    S.gallery.find((v) => v.id === b.dataset.install).installed = true;
+    afterNewVoice(r); renderGallery(); toast("🎭 Voz instalada y activada: " + r.name);
+  };
+  $("#voicesReload").onclick = loadGallery;
+  $("#impBtn").onclick = async () => {
+    const r = await api.import_code($("#impCode").value);
+    if (!r.ok) return toast(r.error, true);
+    $("#impCode").value = ""; afterNewVoice(r); toast("🎭 Voz importada: " + r.name);
+  };
+  // compartir
+  $("#labShare").onclick = async () => {
+    const r = await api.share_code();
+    S.share = r; $("#shareName").textContent = r.name; $("#shareCode").value = r.code;
+    $("#shareModal").classList.add("show");
+  };
+  $("#shareClose").onclick = () => $("#shareModal").classList.remove("show");
+  $("#shareCopy").onclick = () => { $("#shareCode").select(); document.execCommand("copy"); toast("Código copiado"); };
+  $("#shareIssue").onclick = () => api.open_url(S.share.issue);
   $("#checkUpd").onclick = () => checkUpdates(true);
   $("#openRepo").onclick = () => api.open_url(S.info.repo);
   $("#ubLater").onclick = () => $("#updateBar").classList.remove("show");
@@ -393,6 +506,8 @@ async function boot() {
   S.info = await api.app_info();
   $("#aboutVer").textContent = "Versión " + S.info.version;
   $(".brand .tag").textContent = "v" + S.info.version + " · cambiador de voz";
+  S.com = { q: "", page: 1, results: [] };
+  renderComChips();
   bind();
   setInterval(poll, 45);
   setTimeout(() => checkUpdates(false), 1500);
